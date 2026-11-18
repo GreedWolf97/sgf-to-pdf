@@ -375,18 +375,23 @@ def write_pdf(tree, destination):
                      key=lambda m: m[0][0])
     repeat_box = None
     if repeats:
-        # 先按棋盘初始字号构造，稍后随棋盘缩小重新设置字号
+        # 默认略小于棋盘手数，空间不足时先缩小这部分字号。
         repeat_box = RepeatBoxes(repeats, min(10.0, board.move_font_size * 0.9))
         story.append(repeat_box)
     if passes:
         story.append(paragraph('停着：' + '，'.join(
             f'{n}（{"黑" if c == "B" else "白"}）' for n, c in passes)))
-    # 先测量实际内容；优先保留字号和页边距，通过缩小棋盘容纳说明。
+    # 保持棋盘优先：先将重复落点从默认字号逐步降至 7 磅，再缩小棋盘。
     available_width = doc.width - 12
     available_height = doc.height - 12
-    total_height = sum(item.wrap(available_width, 100000)[1] +
-                       item.getSpaceBefore() + item.getSpaceAfter() for item in story)
-    overflow = max(0, total_height - available_height + 2)
+    def overflow_height():
+        total = sum(item.wrap(available_width, 100000)[1] +
+                    item.getSpaceBefore() + item.getSpaceAfter() for item in story)
+        return max(0, total - available_height + 2)
+
+    while repeat_box is not None and overflow_height() and repeat_box.font_size > 7:
+        repeat_box.set_font_size(max(7, repeat_box.font_size - 0.25))
+    overflow = overflow_height()
     if overflow:
         board.width = board.height = board.height - overflow
         if board.height < 120*mm:
@@ -398,7 +403,7 @@ def write_pdf(tree, destination):
         board_move_size = float(min(11, board_step * .68))
         board.move_font_size = board_move_size
         if repeat_box is not None:
-            repeat_font = float(min(board_move_size * 0.9, 10.0))
+            repeat_font = float(min(board_move_size * 0.9, repeat_box.font_size))
             repeat_box.set_font_size(repeat_font)
     def footer(canvas, document):
         canvas.setFont(font, 8)

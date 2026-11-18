@@ -15,3 +15,5 @@ output/
 tmp/
 *.pdf
 .env
+build/
+dist/
