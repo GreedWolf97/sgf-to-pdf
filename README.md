@@ -8,9 +8,9 @@
 
 ![PDF 棋谱效果预览](img.png)
 
-## Windows EXE 使用
+## 图形界面
 
-从仓库的 [Releases](../../releases) 下载 `SGF2PDF.exe`，双击运行，无需安装 Python。
+按下方的安装说明安装依赖后，在项目目录执行 `python gui.py`。
 
 1. 点击“添加棋谱”，选择一个或多个 19 路 SGF 文件。
 2. 默认保存到每份棋谱旁的 `output` 文件夹，也可选择统一输出文件夹。
@@ -69,22 +69,4 @@ python sgf_to_pdf.py "inputs/棋谱.sgf" -o "output/手记.pdf"
 
 `-o` 仅用于单个输入文件。批量转换时，请为不同棋谱使用不同的文件名。
 
-命令行模式会覆盖同名 PDF；EXE 界面模式自动编号。
-
-## 从源码启动界面
-
-```powershell
-python gui.py
-```
-
-## 打包 EXE
-
-在 Windows 项目目录执行：
-
-```powershell
-python -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements-build.txt
-.venv\Scripts\python.exe -m PyInstaller --noconfirm --clean SGF2PDF.spec
-```
-
-生成文件为 `dist/SGF2PDF.exe`。源码和打包配置提交到仓库，EXE 上传至 Releases；`build/`、`dist/` 不提交。
+命令行模式会覆盖同名 PDF，图形界面会自动编号。

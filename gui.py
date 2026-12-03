@@ -54,7 +54,7 @@ class App:
         root.minsize(680, 590)
         root.configure(bg='#f3f5f7')
         root.protocol('WM_DELETE_WINDOW', self.close)
-        resource_dir = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent))
+        resource_dir = Path(__file__).resolve().parent
         if (resource_dir / 'rengo.ico').is_file():
             root.iconbitmap(str(resource_dir / 'rengo.ico'))
         style = ttk.Style(root)
