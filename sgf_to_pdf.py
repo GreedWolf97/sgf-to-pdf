@@ -222,6 +222,7 @@ def write_pdf(tree, destination):
             escaped_text = re.sub(r'[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]+',
                                   korean_span, escaped_text)
         return escaped_text
+    red = '#cf202c'
     dark = '#171717'
     style = ParagraphStyle('info', fontName=font, fontSize=9, leading=13,
                            wordWrap='CJK', spaceAfter=2)
@@ -230,12 +231,10 @@ def write_pdf(tree, destination):
     def paragraph(text):
         return Paragraph(rich_text(text), style)
     def colored(number, color):
-        if color == 'W':
-            return f'<font color="#ffffff" backColor="{dark}">{number}</font>'
-        return f'<font color="{dark}">{number}</font>'
+        return f'<font color="{red if color == "W" else dark}">{number}</font>'
 
     class RepeatBoxes(Flowable):
-        """每处重复落点一个框，依次排列，超宽时在框内换行。只画框，不填充底色。"""
+        """重复落点和虚手各占一个框，按顺序排列。"""
 
         def __init__(self, groups, font_size):
             super().__init__()
@@ -256,12 +255,20 @@ def write_pdf(tree, destination):
                 'repeated_moves', fontName='Helvetica-Bold',
                 fontSize=self.font_size, leading=self.font_size * 1.2)
             for moves in self.groups:
-                plain = str(moves[0][0]) + ' = ' + ', '.join(str(n) for n, _ in moves[1:])
+                number, color = moves[0]
+                item_style = repeat_style
+                if len(moves) == 1:
+                    side = '黑' if color == 'B' else '白'
+                    plain = f'{side} {number} 虚手'
+                    text = f'{side} {colored(number, color)} 虚手'
+                    item_style = ParagraphStyle('pass_move', parent=repeat_style, fontName=font)
+                else:
+                    plain = str(number) + ' = ' + ', '.join(str(n) for n, _ in moves[1:])
+                    text = colored(number, color) + ' = ' + ', '.join(
+                        colored(n, c) for n, c in moves[1:])
                 width = min(self.width, pdfmetrics.stringWidth(
-                    plain, 'Helvetica-Bold', self.font_size) + h_padding * 2)
-                text = colored(*moves[0]) + ' = ' + ', '.join(
-                    colored(n, c) for n, c in moves[1:])
-                para = Paragraph(text, repeat_style)
+                    plain, item_style.fontName, self.font_size) + h_padding * 2)
+                para = Paragraph(text, item_style)
                 _, text_height = para.wrap(width - h_padding * 2, 10000)
                 height = text_height + v_padding * 2
                 if x and x + width > self.width:
@@ -339,10 +346,10 @@ def write_pdf(tree, destination):
                 font_size = float(min(11, step * .68, step * 1.45 / len(text)))
                 c.setFont('Helvetica-Bold', font_size)
                 text_width = c.stringWidth(text, 'Helvetica-Bold', font_size)
-                c.setFillColor(colors.HexColor(dark) if color == 'W' else colors.white)
+                c.setFillColor(colors.white)
                 c.rect(cx - text_width/2 - 1, cy - font_size*.38,
                        text_width + 2, font_size*1.04, fill=1, stroke=0)
-                c.setFillColor(colors.white if color == 'W' else colors.HexColor(dark))
+                c.setFillColor(colors.HexColor(red if color == 'W' else dark))
                 c.drawCentredString(cx, cy - font_size*.32, text)
 
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -373,18 +380,14 @@ def write_pdf(tree, destination):
     story.append(table)
     board = Board()
     story += [Spacer(1, 4*mm), board, Spacer(1, 3*mm)]
-    repeats = sorted((moves for moves in spots.values() if len(moves) > 1),
-                     key=lambda m: m[0][0])
+    repeats = [moves for moves in spots.values() if len(moves) > 1]
+    records = sorted(repeats + [[move] for move in passes],
+                     key=lambda moves: moves[min(1, len(moves) - 1)][0])
     repeat_box = None
-    if repeats:
+    if records:
         # 默认略小于棋盘手数，空间不足时先缩小这部分字号。
-        repeat_box = RepeatBoxes(repeats, min(10.0, board.move_font_size * 0.9))
+        repeat_box = RepeatBoxes(records, min(10.0, board.move_font_size * 0.9))
         story.append(repeat_box)
-    if passes:
-        pass_style = ParagraphStyle('passes', parent=style, alignment=1, spaceBefore=4)
-        story.append(Paragraph('　'.join(
-            f'{"黑" if c == "B" else "白"} {colored(n, c)} 虚手'
-            for n, c in passes), pass_style))
     # 保持棋盘优先：先将重复落点从默认字号逐步降至 7 磅，再缩小棋盘。
     available_width = doc.width - 12
     available_height = doc.height - 12
