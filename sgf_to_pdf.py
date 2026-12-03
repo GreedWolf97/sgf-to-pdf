@@ -10,6 +10,9 @@ import sys
 from pathlib import Path
 import re
 
+# 白方手数配色：0 = 红字，1 = 白字灰底（适合黑白打印）。
+WHITE_NUMBER_STYLE = 1
+
 PROJECT_DIR = Path(__file__).resolve().parent
 
 @dataclass
@@ -222,8 +225,10 @@ def write_pdf(tree, destination):
             escaped_text = re.sub(r'[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]+',
                                   korean_span, escaped_text)
         return escaped_text
-    red = '#cf202c'
     dark = '#171717'
+    gray_background = WHITE_NUMBER_STYLE == 1
+    white_text = '#ffffff' if gray_background else '#cf202c'
+    white_background = '#666666' if gray_background else '#ffffff'
     style = ParagraphStyle('info', fontName=font, fontSize=9, leading=13,
                            wordWrap='CJK', spaceAfter=2)
     title_style = ParagraphStyle('title', parent=style, fontSize=18, leading=24,
@@ -231,7 +236,9 @@ def write_pdf(tree, destination):
     def paragraph(text):
         return Paragraph(rich_text(text), style)
     def colored(number, color):
-        return f'<font color="{red if color == "W" else dark}">{number}</font>'
+        if color == 'W' and gray_background:
+            return f'<font color="{white_text}" backColor="{white_background}">{number}</font>'
+        return f'<font color="{white_text if color == "W" else dark}">{number}</font>'
 
     class RepeatBoxes(Flowable):
         """重复落点和虚手各占一个框，按顺序排列。"""
@@ -346,10 +353,10 @@ def write_pdf(tree, destination):
                 font_size = float(min(11, step * .68, step * 1.45 / len(text)))
                 c.setFont('Helvetica-Bold', font_size)
                 text_width = c.stringWidth(text, 'Helvetica-Bold', font_size)
-                c.setFillColor(colors.white)
+                c.setFillColor(colors.HexColor(white_background) if color == 'W' else colors.white)
                 c.rect(cx - text_width/2 - 1, cy - font_size*.38,
                        text_width + 2, font_size*1.04, fill=1, stroke=0)
-                c.setFillColor(colors.HexColor(red if color == 'W' else dark))
+                c.setFillColor(colors.HexColor(white_text if color == 'W' else dark))
                 c.drawCentredString(cx, cy - font_size*.32, text)
 
     destination.parent.mkdir(parents=True, exist_ok=True)
