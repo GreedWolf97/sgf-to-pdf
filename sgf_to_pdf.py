@@ -200,7 +200,7 @@ def metadata(root, count):
     return result
 
 
-def write_pdf(tree, destination):
+def write_pdf(tree, destination, *, white_number_style=None):
     pdf_dependencies()
     # noinspection PyUnresolvedReferences
     from reportlab.lib import colors
@@ -226,7 +226,9 @@ def write_pdf(tree, destination):
                                   korean_span, escaped_text)
         return escaped_text
     dark = '#171717'
-    gray_background = WHITE_NUMBER_STYLE == 1
+    if white_number_style is None:
+        white_number_style = WHITE_NUMBER_STYLE
+    gray_background = white_number_style == 1
     white_text = '#ffffff' if gray_background else '#cf202c'
     white_background = '#666666' if gray_background else '#ffffff'
     style = ParagraphStyle('info', fontName=font, fontSize=9, leading=13,
