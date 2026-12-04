@@ -239,7 +239,10 @@ def write_pdf(tree, destination, *, white_number_style=None):
         return Paragraph(rich_text(text), style)
     def colored(number, color):
         if color == 'W' and gray_background:
-            return f'<font color="{white_text}" backColor="{white_background}">{number}</font>'
+            # Helvetica-Bold 的不换行空格正好是数字宽度的一半。
+            padding = '\u00a0' * max(0, 3 - len(str(number)))
+            return (f'<font name="Helvetica-Bold" color="{white_text}" '
+                    f'backColor="{white_background}">{padding}{number}{padding}</font>')
         return f'<font color="{white_text if color == "W" else dark}">{number}</font>'
 
     class RepeatBoxes(Flowable):
@@ -275,8 +278,15 @@ def write_pdf(tree, destination, *, white_number_style=None):
                     plain = str(number) + ' = ' + ', '.join(str(n) for n, _ in moves[1:])
                     text = colored(number, color) + ' = ' + ', '.join(
                         colored(n, c) for n, c in moves[1:])
-                width = min(self.width, pdfmetrics.stringWidth(
-                    plain, item_style.fontName, self.font_size) + h_padding * 2)
+                text_width = pdfmetrics.stringWidth(plain, item_style.fontName, self.font_size)
+                if gray_background:
+                    for move_number, move_color in moves:
+                        if move_color == 'W':
+                            digits = str(move_number)
+                            text_width += pdfmetrics.stringWidth(
+                                digits.zfill(3), 'Helvetica-Bold', self.font_size
+                            ) - pdfmetrics.stringWidth(digits, item_style.fontName, self.font_size)
+                width = min(self.width, text_width + h_padding * 2)
                 para = Paragraph(text, item_style)
                 _, text_height = para.wrap(width - h_padding * 2, 10000)
                 height = text_height + v_padding * 2
@@ -352,9 +362,10 @@ def write_pdf(tree, destination, *, white_number_style=None):
                 number, color = moves[0]
                 cx, cy = xy(x, y)
                 text = str(number)
-                font_size = float(min(11, step * .68, step * 1.45 / len(text)))
+                background_text = text.zfill(3) if color == 'W' and gray_background else text
+                font_size = float(min(11, step * .68, step * 1.45 / len(background_text)))
                 c.setFont('Helvetica-Bold', font_size)
-                text_width = c.stringWidth(text, 'Helvetica-Bold', font_size)
+                text_width = c.stringWidth(background_text, 'Helvetica-Bold', font_size)
                 c.setFillColor(colors.HexColor(white_background) if color == 'W' else colors.white)
                 c.rect(cx - text_width/2 - 1, cy - font_size*.38,
                        text_width + 2, font_size*1.04, fill=1, stroke=0)
