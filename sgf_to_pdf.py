@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 
 # 白方手数配色：0 = 红字，1 = 白字灰底（适合黑白打印）。
-WHITE_NUMBER_STYLE = 1
+WHITE_NUMBER_STYLE = 0
 
 PROJECT_DIR = Path(__file__).resolve().parent
 
@@ -130,6 +130,33 @@ def collect(tree):
     setup = {}
     passes = []
     number = 0
+    handicap_text = root.get('HA', [''])[0].strip()
+    handicap = int(handicap_text) if handicap_text.isdecimal() and len(handicap_text) <= 3 else 0
+    handicap_nodes = []
+    if not handicap_text or 2 <= handicap <= size * size:
+        # Lizzie 可省略 HA，直接用白方首手前连续的 B 节点记录让子。
+        for node in nodes:
+            if any(key in node for key in ('AB', 'AW', 'AE', 'W')):
+                if ('W' in node and 'B' not in node
+                        and not any(key in node for key in ('AB', 'AW', 'AE'))
+                        and len(handicap_nodes) >= 2
+                        and (not handicap_text or len(handicap_nodes) == handicap)):
+                    break
+                handicap_nodes.clear()
+                break
+            if 'B' in node:
+                value = node['B'][0]
+                if not value or value == 'tt' or (handicap_text and len(handicap_nodes) == handicap):
+                    handicap_nodes.clear()
+                    break
+                handicap_nodes.append(node)
+        else:
+            handicap_nodes.clear()
+    handicap_points = {point(node['B'][0], size) for node in handicap_nodes}
+    if handicap_nodes and len(handicap_points) == len(handicap_nodes):
+        setup.update(dict.fromkeys(handicap_points, 'B'))
+        setup_nodes = {id(node) for node in handicap_nodes}
+        nodes = [node for node in nodes if id(node) not in setup_nodes]
     for node in nodes:
         for key in ('AB', 'AW', 'AE'):
             for value in node.get(key, []):
